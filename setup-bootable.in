@@ -34,7 +34,7 @@ cleanup_mounts() {
 
 cleanup_installs() {
 	if [ -n "$uninstalls" ]; then
-		apk del --quiet $uninstalls
+		apk del --no-scripts --quiet $uninstalls
 		uninstalls=""
 	fi
 }
@@ -373,7 +373,8 @@ fi
 echo "Making $dest bootable..."
 
 if ! [ -x "$(which syslinux)" ]; then
-	apk add --quiet syslinux || die "Failed to install syslinux"
+	apk add --no-scripts --quiet syslinux || \
+		die "Failed to install syslinux"
 	uninstalls="syslinux"
 fi
 
