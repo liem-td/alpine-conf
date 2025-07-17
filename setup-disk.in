@@ -644,7 +644,7 @@ install_mounted_root() {
 	mkdir -p "$mnt"/etc/apk/keys/
 	cp /etc/apk/keys/* "$mnt"/etc/apk/keys/
 
-	local apkflags="--initdb --quiet --progress --update-cache --clean-protected"
+	local apkflags="--root $mnt --quiet --progress --update-cache --clean-protected"
 	local pkgs="$(grep -h -v -w sfdisk "$mnt"/etc/apk/world \
 		"$mnt"/var/lib/apk/world 2>/dev/null)"
 
@@ -662,7 +662,8 @@ install_mounted_root() {
 	done
 
 	init_chroot_mounts "$mnt"
-	apk add --root "$mnt" $apkflags --overlay-from-stdin \
+	apk add $apkflags --initdb $repoflags alpine-baselayout-core
+	apk add $apkflags --overlay-from-stdin \
 		$repoflags $pkgs <$ovlfiles
 	local ret=$?
 	cleanup_chroot_mounts "$mnt"
