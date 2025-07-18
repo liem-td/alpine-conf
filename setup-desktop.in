@@ -138,9 +138,9 @@ case "$de" in
 		rc-update add elogind
 		;;
 	gnome)
-		setup-wayland-base ${BROWSER:-firefox} "$@"
-		# apk info needs community repos which are enabled with setup-wayland-base
-		apk add $(apk info --quiet --depends gnome gnome-apps-core)
+		setup-wayland-base gnome ${BROWSER:-firefox} \
+			gnome-apps-core \
+			"$@"
 		rc-update add gdm
 		;;
 	plasma)
