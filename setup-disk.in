@@ -422,6 +422,36 @@ setup_raspberrypi_bootloader() {
 	echo "root=$root modules=$modules $kernel_opts" > "$mnt"/boot/cmdline.txt
 }
 
+# setup limine bootloader
+setup_limine() {
+	local mnt="$1" root="$2" modules="$3" kernel_opts="$4"
+	shift 4
+	local efi_directory=$(find_efi_directory "$mnt")
+	mkdir -p "$mnt"/boot/limine
+	if [ "$USE_EFI" ]; then
+		# Keep a copy in alpine directory in case other OS overwrites
+		for dir in boot alpine; do
+			install -D /usr/share/limine/BOOTX64.EFI \
+				"$efi_directory"/EFI/"$dir"/BOOTX64.EFI
+		done
+	else
+		for disk in "$@"; do
+			limine bios-install "$disk"
+		done
+		install -D /usr/share/limine/limine-bios.sys \
+			"$mnt"/boot/limine/limine-bios.sys
+	fi
+	cat > "$mnt"/boot/limine/limine.conf <<-EOF
+	timeout: 5
+
+	/Alpine Linux ($KERNEL_FLAVOR)
+	    protocol: linux
+	    kernel_path: boot():/vmlinuz-$KERNEL_FLAVOR
+	    module_path: boot():/initramfs-$KERNEL_FLAVOR
+	    kernel_cmdline: root=$root ro modules=$modules $kernel_opts
+	EOF
+}
+
 # detect which firmware packages to install, if any
 select_firmware_pkgs() {
 	local firmware_pkgs="$( (cd_assert "${ROOT}sys/module/" 2>/dev/null && echo *) \
@@ -637,6 +667,7 @@ install_mounted_root() {
 		zipl) setup_zipl "$mnt" "$root" "$modules" "$kernel_opts" ;;
 		raspberrypi-bootloader) setup_raspberrypi_bootloader "$mnt" "$root" "$modules" "$kernel_opts" ;;
 		u-boot) setup_uboot "$mnt" "$root" "$modules" "$kernel_opts" ;;
+		limine) setup_limine "$mnt" "$root" "$modules" "$kernel_opts" $disks ;;
 		*) die "Bootloader \"$BOOTLOADER\" not supported!" ;;
 	esac
 
@@ -786,18 +817,23 @@ stop_all_raid() {
 }
 
 select_bootloader_pkg() {
+	local bootloader="$BOOTLOADER"
 	if [ "$BOOTLOADER" = none ]; then
 		return
-	fi
-	local bootloader="$BOOTLOADER"
-	if [ "$ARCH" = "ppc64le" ]; then
-		bootloader=grub-ieee1275
-	elif [ "$ARCH" = "s390x" ]; then
-		bootloader=s390-tools
-	elif [ -n "$USE_EFI" ]; then
-		bootloader=grub-efi
+	elif [ "$USE_EFI" ]; then
+		case "$BOOTLOADER" in
+			grub) bootloader=grub-efi;;
+			limine) bootloader=limine-"$ARCH";;
+		esac
 	elif [ "$BOOTLOADER" = "grub" ]; then
 		bootloader=grub-bios
+	elif [ "$BOOTLOADER" = "limine" ]; then
+		bootloader=limine-sys
+	else
+		case "$ARCH" in
+			s390x) bootloader=s390-tools;;
+			ppc64le) bootloader=grub-ieee1275;;
+		esac
 	fi
 	echo "$bootloader"
 }
@@ -1158,7 +1194,8 @@ setup_root() {
 	mount -t "$ROOTFS" "$root_dev" "$sysroot" || return 1
 	if [ -n "$boot_dev" ]; then
 		# use separate esp partirion with UEFI but without crypt
-		if [ -n "$USE_EFI" ] && [ -z "$USE_CRYPT" ]; then
+		# limine bootloader only supports vfat so use ESP for boot
+		if [ -n "$USE_EFI" ] && [ -z "$USE_CRYPT" ] && [ "$BOOTLOADER" != "limine" ]; then
 			mkdir -p "$sysroot"/boot/efi
 			mount -t "$BOOTFS" "$boot_dev" "$sysroot"/boot/efi || return 1
 		else
@@ -1456,8 +1493,9 @@ usage() {
 
 		If BOOTLOADER is specified, the specified bootloader will be used.
 		If no bootloader is specified, the default bootloader is syslinux(extlinux)
-		except when EFI is detected or explicitly set by USE_EFI which will select grub.
-		Supported bootloaders are: grub, syslinux, zipl, raspberrypi-bootloader, u-boot, none
+		except when EFI is detected or explicitly set by USE_EFI which will select grub
+		or limine where grub is the default. Supported bootloaders are: grub, syslinux,
+		zipl, raspberrypi-bootloader, u-boot, limine, none
 
 		If KERNELOPTS is specified, it will be appended to the kernel boot parameters.
 		Default is: quiet
@@ -1536,6 +1574,13 @@ fi
 
 if [ "$DISKLABEL" = "gpt" ]; then
 	: ${BOOTLOADER:=grub}
+fi
+
+# limine only support vfat bootfs
+# keep default boot size 300mb to store additional kernels
+if [ "$BOOTLOADER" = "limine" ]; then
+	BOOTFS=vfat
+	: ${BOOT_SIZE:=300}
 fi
 
 # machine arch
