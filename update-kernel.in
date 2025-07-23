@@ -276,7 +276,7 @@ else
 	if [ -z "$PACKAGES" ]; then
 		PACKAGES="$(extra_pkgs "xtables-addons-$FLAVOR")"
 	fi
-	PACKAGES="$PACKAGES linux-$FLAVOR linux-firmware"
+	PACKAGES="$PACKAGES linux-$FLAVOR linux-firmware-any"
 fi
 _apk add --no-scripts alpine-base $PACKAGES
 
