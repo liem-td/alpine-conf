@@ -157,6 +157,7 @@ case "$de" in
 			grim \
 			i3status \
 			sway \
+			swaybg \
 			swayidle \
 			swaylockd \
 			util-linux-login \
@@ -164,6 +165,7 @@ case "$de" in
 			wmenu \
 			xwayland \
 			"$@"
+		rc-update add brightnessctl
 		;;
 	*)
 		usage "1" >&2
