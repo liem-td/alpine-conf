@@ -68,15 +68,15 @@ case "$de" in
 	mate)
 		setup-xorg-base mate-desktop-environment ${BROWSER:-firefox} \
 			gvfs \
-			lightdm \
-			lightdm-gtk-greeter \
+			sddm \
 			polkit \
 			dbus \
 			dbus-x11 \
 			font-dejavu \
 			"$@"
 		rc-update add dbus
-		rc-update add lightdm
+		rc-update add sddm
+		rc-update add elogind
 		;;
 	xfce)
 		prefer_gtk_dark
