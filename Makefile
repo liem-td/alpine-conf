@@ -20,6 +20,7 @@ SBIN_FILES	:= copy-modloop\
 		setup-interfaces\
 		setup-keymap\
 		setup-lbu\
+		setup-locale1\
 		setup-mta\
 		setup-ntp\
 		setup-proxy\
