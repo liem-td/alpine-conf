@@ -337,6 +337,7 @@ setup_grub() {
 		for disk in "$@"; do
 			prep=$(find_partitions "$disk" "prep")
 			echo "Installing grub on $prep"
+			dd if=/dev/zero of=/dev/sda1 2> /dev/null # Fix: grub-install: error: the PReP partition is not empty
 			grub-install --boot-directory="$mnt"/boot $prep
 		done
 	# install GRUB in bios mode
